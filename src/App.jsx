@@ -8,27 +8,59 @@ const API_URL = (
 const SAMPLE_PRODUCTS = [
   {
     id: 1,
-    name: "Everyday Cotton Tee",
-    price: 599,
-    stock: 20,
-    category: "Apparel",
-    description: "Soft cotton shirt for daily wear.",
+    name: "Classic Tee",
+    price: 189,
+    stock: 25,
+    category: "Tees",
+    description: "Everyday tee in clean classic fit.",
   },
   {
     id: 2,
-    name: "Canvas Tote Bag",
-    price: 450,
-    stock: 15,
-    category: "Accessories",
-    description: "Sturdy bag for school and errands.",
+    name: "Premium Graphic Tee",
+    price: 279,
+    stock: 20,
+    category: "Tees",
+    description: "Heavyweight tee for daily wear.",
   },
   {
     id: 3,
-    name: "Ceramic Desk Mug",
-    price: 320,
-    stock: 25,
-    category: "Lifestyle",
-    description: "Simple mug for coffee or tea.",
+    name: "Everyday Shorts",
+    price: 289,
+    stock: 18,
+    category: "Shorts",
+    description: "Comfortable shorts for casual days.",
+  },
+  {
+    id: 4,
+    name: "Zipper Jacket",
+    price: 779,
+    stock: 12,
+    category: "Jackets",
+    description: "Layering jacket (typical range ₱699–₱859).",
+  },
+  {
+    id: 5,
+    name: "Street Sneakers",
+    price: 489,
+    stock: 15,
+    category: "Shoes",
+    description: "Daily footwear (typical range ₱398–₱579).",
+  },
+  {
+    id: 6,
+    name: "Dad Cap",
+    price: 165,
+    stock: 30,
+    category: "Caps",
+    description: "Adjustable cap for sunny days.",
+  },
+  {
+    id: 7,
+    name: "Everyday Bag",
+    price: 287,
+    stock: 22,
+    category: "Bags",
+    description: "Practical bag for daily essentials.",
   },
 ];
 
@@ -89,7 +121,7 @@ export default function App() {
 
     setProducts(SAMPLE_PRODUCTS);
     setIsFallback(true);
-    setStatus(`Showing sample items (${API_URL} not responding yet)`);
+    setStatus(`Showing catalog items (${API_URL} not responding yet)`);
   }
 
   useEffect(() => {
@@ -405,7 +437,7 @@ export default function App() {
               Category
               <input
                 type="text"
-                placeholder="General"
+                placeholder="Tees, Shorts, Jackets, Shoes, Caps, Bags"
                 value={newProduct.category}
                 onChange={(e) =>
                   setNewProduct({ ...newProduct, category: e.target.value })

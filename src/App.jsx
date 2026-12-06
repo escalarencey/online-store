@@ -1,121 +1,108 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_BASE_URL = (
+const API_URL = (
   import.meta.env.VITE_API_URL || "https://threadsync-api-clpw.onrender.com"
 ).replace(/\/+$/, "");
 
-const FALLBACK_PRODUCTS = [
+const SAMPLE_PRODUCTS = [
   {
-    id: "demo-1",
-    name: "ThreadSync Classic Tee",
+    id: 1,
+    name: "Everyday Cotton Tee",
     price: 599,
-    stock: 25,
+    stock: 20,
     category: "Apparel",
-    description: "Breathable cotton everyday shirt (demo preview).",
+    description: "Soft cotton shirt for daily wear.",
   },
   {
-    id: "demo-2",
-    name: "Minimalist Canvas Tote",
+    id: 2,
+    name: "Canvas Tote Bag",
     price: 450,
-    stock: 18,
+    stock: 15,
     category: "Accessories",
-    description: "Durable daily tote bag for campus and errands (demo preview).",
+    description: "Sturdy bag for school and errands.",
   },
   {
-    id: "demo-3",
-    name: "Pastel Desk Mug",
+    id: 3,
+    name: "Ceramic Desk Mug",
     price: 320,
-    stock: 30,
+    stock: 25,
     category: "Lifestyle",
-    description: "Ceramic mug for study sessions and coffee breaks (demo preview).",
+    description: "Simple mug for coffee or tea.",
   },
 ];
 
-function formatPrice(value) {
-  const num = Number(value);
-  if (Number.isNaN(num)) return "₱0.00";
-  return `₱${num.toLocaleString("en-PH", {
+function formatPeso(amount) {
+  const value = Number(amount);
+  if (Number.isNaN(value)) return "₱0.00";
+  return `₱${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("store"); // "store" | "admin"
+  const [tab, setTab] = useState("store");
   const [products, setProducts] = useState([]);
-  const [statusText, setStatusText] = useState("Kumokonekta sa backend...");
-  const [usingDemoData, setUsingDemoData] = useState(false);
-  const [activeEndpoint, setActiveEndpoint] = useState("/api/products");
-  const [cart, setCart] = useState([]);
+  const [status, setStatus] = useState("Connecting to backend...");
+  const [isFallback, setIsFallback] = useState(false);
+  const [endpoint, setEndpoint] = useState("/api/products");
   const [search, setSearch] = useState("");
-  const [checkoutMsg, setCheckoutMsg] = useState("");
+  const [cart, setCart] = useState([]);
+  const [orderNotice, setOrderNotice] = useState("");
 
-  // Admin form state
-  const [form, setForm] = useState({
+  const [newProduct, setNewProduct] = useState({
     name: "",
     price: "",
     stock: "10",
     category: "General",
     description: "",
   });
-  const [adminMsg, setAdminMsg] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [adminNotice, setAdminNotice] = useState("");
 
-  async function loadProducts() {
-    setStatusText("Kumokonekta sa backend...");
-    setUsingDemoData(false);
+  async function fetchProducts() {
+    setStatus("Connecting to backend...");
+    setIsFallback(false);
 
-    const endpoints = ["/api/products", "/products", "/items"];
-    let loaded = false;
+    const paths = ["/api/products", "/products", "/items"];
 
-    for (const path of endpoints) {
+    for (const path of paths) {
       try {
-        const res = await fetch(`${API_BASE_URL}${path}`);
+        const res = await fetch(`${API_URL}${path}`);
         if (!res.ok) continue;
 
         const data = await res.json();
-        const list = Array.isArray(data)
+        const items = Array.isArray(data)
           ? data
-          : Array.isArray(data?.products)
-            ? data.products
-            : Array.isArray(data?.data)
-              ? data.data
-              : null;
+          : data.products || data.data || null;
 
-        if (list) {
-          setProducts(list);
-          setActiveEndpoint(path);
-          setStatusText(
-            `Live API (${list.length} items) mula sa ${API_BASE_URL}${path}`
-          );
-          loaded = true;
-          break;
+        if (Array.isArray(items)) {
+          setProducts(items);
+          setEndpoint(path);
+          setStatus(`Connected to ${API_URL}${path}`);
+          return;
         }
       } catch {
-        // Subukan ang susunod na endpoint
+        // Try next path
       }
     }
 
-    if (!loaded) {
-      setProducts(FALLBACK_PRODUCTS);
-      setUsingDemoData(true);
-      setStatusText(
-        `Naka-demo preview muna (hindi pa maabot ang /api/products sa ${API_BASE_URL})`
-      );
-    }
+    setProducts(SAMPLE_PRODUCTS);
+    setIsFallback(true);
+    setStatus(`Showing sample items (${API_URL} not responding yet)`);
   }
 
   useEffect(() => {
-    loadProducts();
+    fetchProducts();
   }, []);
 
-  function addToCart(product) {
+  function handleAddToCart(product) {
     const id = product.id ?? product._id ?? product.name;
-    setCheckoutMsg("");
+    setOrderNotice("");
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === id);
-      if (existing) {
+      const found = prev.find((item) => item.id === id);
+      if (found) {
         return prev.map((item) =>
           item.id === id ? { ...item, qty: item.qty + 1 } : item
         );
@@ -124,7 +111,7 @@ export default function App() {
         ...prev,
         {
           id,
-          name: product.name || product.title || "Unnamed Item",
+          name: product.name || product.title || "Item",
           price: Number(product.price) || 0,
           qty: 1,
         },
@@ -132,241 +119,218 @@ export default function App() {
     });
   }
 
-  function updateQty(id, delta) {
+  function handleChangeQty(id, diff) {
     setCart((prev) =>
       prev
-        .map((item) =>
-          item.id === id ? { ...item, qty: item.qty + delta } : item
-        )
+        .map((item) => (item.id === id ? { ...item, qty: item.qty + diff } : item))
         .filter((item) => item.qty > 0)
     );
   }
 
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
   async function handleCheckout() {
     if (cart.length === 0) return;
-    setCheckoutMsg("Pinoproseso ang order...");
+
+    try {
+      const res = await fetch(`${API_URL}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart, total: cartTotal }),
+      });
+
+      if (res.ok) {
+        setCart([]);
+        setOrderNotice("Order placed successfully.");
+        fetchProducts();
+        return;
+      }
+    } catch {
+      // Fallback if orders route isn't ready
+    }
+
+    setCart([]);
+    setOrderNotice("Order saved locally (backend order route not available yet).");
+  }
+
+  async function handleCreateProduct(e) {
+    e.preventDefault();
+    if (!newProduct.name.trim() || !newProduct.price) return;
 
     const payload = {
-      items: cart,
-      total: totalAmount,
-      source: "online-store",
+      name: newProduct.name.trim(),
+      price: Number(newProduct.price),
+      stock: Number(newProduct.stock) || 0,
+      category: newProduct.category.trim() || "General",
+      description: newProduct.description.trim(),
     };
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders`, {
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (res.ok) {
-        setCart([]);
-        setCheckoutMsg("Matagumpay na na-submit ang order sa backend!");
-        loadProducts();
-        return;
-      }
-    } catch {
-      // Fallback kapag wala pang /api/orders endpoint
-    }
-
-    setCart([]);
-    setCheckoutMsg(
-      "Order recorded locally (i-check kung naka-enable ang POST /api/orders sa backend)."
-    );
-  }
-
-  async function handleAddProduct(e) {
-    e.preventDefault();
-    if (!form.name.trim() || !form.price) return;
-
-    setSubmitting(true);
-    setAdminMsg("");
-
-    const newItem = {
-      name: form.name.trim(),
-      price: Number(form.price),
-      stock: Number(form.stock) || 0,
-      category: form.category.trim() || "General",
-      description: form.description.trim(),
-    };
-
-    try {
-      const res = await fetch(`${API_BASE_URL}${activeEndpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newItem),
-      });
-
-      if (res.ok) {
-        setForm({
+        setNewProduct({
           name: "",
           price: "",
           stock: "10",
           category: "General",
           description: "",
         });
-        setAdminMsg("Naidagdag na ang produkto sa database!");
-        await loadProducts();
-        setSubmitting(false);
+        setAdminNotice("Product added.");
+        fetchProducts();
         return;
       }
     } catch {
-      // Local preview fallback
+      // Fallback to local state
     }
 
-    setProducts((prev) => [
-      { id: `local-${Date.now()}`, ...newItem },
-      ...prev,
-    ]);
-    setForm({
+    setProducts((prev) => [{ id: Date.now(), ...payload }, ...prev]);
+    setNewProduct({
       name: "",
       price: "",
       stock: "10",
       category: "General",
       description: "",
     });
-    setAdminMsg(
-      "Naidagdag sa local list (hindi pa sumagot ang POST endpoint ng backend)."
-    );
-    setSubmitting(false);
+    setAdminNotice("Added to local list.");
   }
 
-  async function handleDeleteProduct(product) {
+  async function handleRemoveProduct(product) {
     const id = product.id ?? product._id;
-    if (!id) return;
+    if (id === undefined) return;
 
     try {
-      const res = await fetch(`${API_BASE_URL}${activeEndpoint}/${id}`, {
+      const res = await fetch(`${API_URL}${endpoint}/${id}`, {
         method: "DELETE",
       });
       if (res.ok) {
-        setAdminMsg("Nabura na ang produkto.");
-        await loadProducts();
+        setAdminNotice("Product removed.");
+        fetchProducts();
         return;
       }
     } catch {
-      // Local fallback
+      // Fallback to local state
     }
 
     setProducts((prev) => prev.filter((item) => (item.id ?? item._id) !== id));
-    setAdminMsg("Tinanggal sa current view.");
+    setAdminNotice("Removed from list.");
   }
 
-  const filteredProducts = products.filter((item) => {
+  const visibleProducts = products.filter((item) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
     const name = String(item.name || item.title || "").toLowerCase();
     const desc = String(item.description || "").toLowerCase();
-    const q = search.trim().toLowerCase();
-    return !q || name.includes(q) || desc.includes(q);
+    return name.includes(q) || desc.includes(q);
   });
 
-  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const totalAmount = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
   return (
-    <div className="page">
-      <header className="topbar">
+    <div className="app">
+      <header className="header">
         <div>
-          <p className="eyebrow">THREADSYNC HYBRID CLOUD</p>
+          <p className="label">ThreadSync</p>
           <h1>Online Store &amp; Admin Panel</h1>
         </div>
 
-        <nav className="nav-tabs">
+        <div className="tabs">
           <button
             type="button"
-            className={`tab-btn ${activeTab === "store" ? "active" : ""}`}
-            onClick={() => setActiveTab("store")}
+            className={tab === "store" ? "tab active" : "tab"}
+            onClick={() => setTab("store")}
           >
-            Online Store ({products.length})
+            Store ({products.length})
           </button>
           <button
             type="button"
-            className={`tab-btn ${activeTab === "admin" ? "active" : ""}`}
-            onClick={() => setActiveTab("admin")}
+            className={tab === "admin" ? "tab active" : "tab"}
+            onClick={() => setTab("admin")}
           >
             Admin Panel
           </button>
-        </nav>
+        </div>
       </header>
 
-      <section className="status-bar">
-        <span className={`dot ${usingDemoData ? "dot-warn" : "dot-ok"}`} />
-        <p>{statusText}</p>
-        <button type="button" className="btn-secondary" onClick={loadProducts}>
-          Refresh API
+      <div className="status">
+        <span className={isFallback ? "dot warn" : "dot ok"} />
+        <span>{status}</span>
+        <button type="button" className="btn small" onClick={fetchProducts}>
+          Refresh
         </button>
-      </section>
+      </div>
 
-      {activeTab === "store" ? (
+      {tab === "store" ? (
         <>
-          <section className="controls">
+          <div className="toolbar">
             <input
-              type="search"
-              className="search-input"
-              placeholder="Maghanap ng produkto..."
+              type="text"
+              className="search"
+              placeholder="Search products..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <div className="cart-pill">
-              Cart: <strong>{totalItems}</strong> ({formatPrice(totalAmount)})
+            <div className="cart-summary">
+              Cart: <strong>{cartCount}</strong> ({formatPeso(cartTotal)})
             </div>
-          </section>
+          </div>
 
-          <main className="layout">
-            <div className="grid">
-              {filteredProducts.map((product, idx) => {
-                const id = product.id ?? product._id ?? `${product.name}-${idx}`;
-                const title = product.name || product.title || "Product";
+          <div className="store-grid">
+            <div className="products">
+              {visibleProducts.map((product, i) => {
+                const id = product.id ?? product._id ?? i;
                 return (
-                  <article className="card" key={id}>
+                  <div className="card" key={id}>
                     <div className="card-top">
-                      <span className="badge">{product.category || "Store"}</span>
-                      <span className="price">{formatPrice(product.price)}</span>
+                      <span className="tag">{product.category || "General"}</span>
+                      <strong>{formatPeso(product.price)}</strong>
                     </div>
-                    <h2>{title}</h2>
+                    <h3>{product.name || product.title || "Untitled Product"}</h3>
                     <p className="desc">
-                      {product.description || "Available item from store catalog."}
+                      {product.description || "No description available."}
                     </p>
                     {product.stock !== undefined && (
-                      <p className="muted">Stock: {product.stock}</p>
+                      <p className="meta">Stock: {product.stock}</p>
                     )}
                     <button
                       type="button"
-                      className="btn-primary"
-                      onClick={() => addToCart(product)}
+                      className="btn primary"
+                      onClick={() => handleAddToCart(product)}
                     >
                       Add to Cart
                     </button>
-                  </article>
+                  </div>
                 );
               })}
             </div>
 
-            <aside className="cart-panel">
-              <h2>Shopping Cart</h2>
+            <aside className="card cart">
+              <h2>Your Cart</h2>
               {cart.length === 0 ? (
-                <p className="empty">Walang laman pa ang cart mo.</p>
+                <p className="meta">Your cart is empty.</p>
               ) : (
                 <>
-                  <ul className="cart-list">
+                  <ul className="cart-items">
                     {cart.map((item) => (
-                      <li key={item.id} className="cart-row">
+                      <li key={item.id} className="cart-item">
                         <div>
-                          <strong>{item.name}</strong>
-                          <div className="muted">
-                            {formatPrice(item.price)} each
-                          </div>
+                          <div>{item.name}</div>
+                          <small className="meta">{formatPeso(item.price)}</small>
                         </div>
-                        <div className="qty-controls">
+                        <div className="qty">
                           <button
                             type="button"
-                            onClick={() => updateQty(item.id, -1)}
+                            onClick={() => handleChangeQty(item.id, -1)}
                           >
                             -
                           </button>
                           <span>{item.qty}</span>
                           <button
                             type="button"
-                            onClick={() => updateQty(item.id, 1)}
+                            onClick={() => handleChangeQty(item.id, 1)}
                           >
                             +
                           </button>
@@ -374,124 +338,126 @@ export default function App() {
                       </li>
                     ))}
                   </ul>
-                  <div className="cart-footer">
+                  <div className="total">
                     <span>Total</span>
-                    <strong>{formatPrice(totalAmount)}</strong>
+                    <strong>{formatPeso(cartTotal)}</strong>
                   </div>
                   <button
                     type="button"
-                    className="btn-primary checkout-btn"
+                    className="btn primary"
                     onClick={handleCheckout}
                   >
-                    Place Order
+                    Checkout
                   </button>
                 </>
               )}
-              {checkoutMsg && <p className="info-msg">{checkoutMsg}</p>}
+              {orderNotice && <p className="notice">{orderNotice}</p>}
             </aside>
-          </main>
+          </div>
         </>
       ) : (
-        <main className="admin-layout">
-          <section className="card">
-            <h2>Add New Product</h2>
-            <form className="admin-form" onSubmit={handleAddProduct}>
+        <div className="admin-grid">
+          <form className="card form" onSubmit={handleCreateProduct}>
+            <h2>Add Product</h2>
+
+            <label>
+              Name
+              <input
+                type="text"
+                required
+                placeholder="Product name"
+                value={newProduct.name}
+                onChange={(e) =>
+                  setNewProduct({ ...newProduct, name: e.target.value })
+                }
+              />
+            </label>
+
+            <div className="two-col">
               <label>
-                Product Name
+                Price
                 <input
-                  type="text"
+                  type="number"
+                  step="0.01"
                   required
-                  placeholder="Hal. ThreadSync Hoodie"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="0.00"
+                  value={newProduct.price}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, price: e.target.value })
+                  }
                 />
               </label>
 
-              <div className="form-row">
-                <label>
-                  Price (₱)
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="750"
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  />
-                </label>
-                <label>
-                  Stock
-                  <input
-                    type="number"
-                    required
-                    value={form.stock}
-                    onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                  />
-                </label>
-              </div>
-
               <label>
-                Category
+                Stock
                 <input
-                  type="text"
-                  placeholder="Apparel / Accessories"
-                  value={form.category}
+                  type="number"
+                  required
+                  value={newProduct.stock}
                   onChange={(e) =>
-                    setForm({ ...form, category: e.target.value })
+                    setNewProduct({ ...newProduct, stock: e.target.value })
                   }
                 />
               </label>
+            </div>
 
-              <label>
-                Description
-                <textarea
-                  rows="3"
-                  placeholder="Maikling deskripsyon ng produkto..."
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                />
-              </label>
+            <label>
+              Category
+              <input
+                type="text"
+                placeholder="General"
+                value={newProduct.category}
+                onChange={(e) =>
+                  setNewProduct({ ...newProduct, category: e.target.value })
+                }
+              />
+            </label>
 
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={submitting}
-              >
-                {submitting ? "Saving..." : "Add Product"}
-              </button>
-            </form>
-            {adminMsg && <p className="info-msg">{adminMsg}</p>}
-          </section>
+            <label>
+              Description
+              <textarea
+                rows="3"
+                placeholder="Short description"
+                value={newProduct.description}
+                onChange={(e) =>
+                  setNewProduct({ ...newProduct, description: e.target.value })
+                }
+              />
+            </label>
 
-          <section className="card">
-            <h2>Manage Products ({products.length})</h2>
+            <button type="submit" className="btn primary">
+              Save Product
+            </button>
+            {adminNotice && <p className="notice">{adminNotice}</p>}
+          </form>
+
+          <div className="card">
+            <h2>Products ({products.length})</h2>
             <div className="table-wrap">
-              <table className="admin-table">
+              <table>
                 <thead>
                   <tr>
                     <th>Name</th>
                     <th>Category</th>
                     <th>Price</th>
                     <th>Stock</th>
-                    <th>Action</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map((p, idx) => {
-                    const id = p.id ?? p._id ?? idx;
+                  {products.map((product, i) => {
+                    const id = product.id ?? product._id ?? i;
                     return (
                       <tr key={id}>
-                        <td>{p.name || p.title}</td>
-                        <td>{p.category || "General"}</td>
-                        <td>{formatPrice(p.price)}</td>
-                        <td>{p.stock ?? "-"}</td>
+                        <td>{product.name || product.title}</td>
+                        <td>{product.category || "General"}</td>
+                        <td>{formatPeso(product.price)}</td>
+                        <td>{product.stock ?? "-"}</td>
                         <td>
                           <button
                             type="button"
-                            className="btn-danger"
-                            onClick={() => handleDeleteProduct(p)}
+                            className="btn danger small"
+                            onClick={() => handleRemoveProduct(product)}
                           >
                             Delete
                           </button>
@@ -502,8 +468,8 @@ export default function App() {
                 </tbody>
               </table>
             </div>
-          </section>
-        </main>
+          </div>
+        </div>
       )}
     </div>
   );
